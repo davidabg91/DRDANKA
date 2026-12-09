@@ -101,12 +101,14 @@ export default function SitesBar({
   // Същите стойности по подразбиране като дневниците за нов обект.
   const fridges = active?.customFridges ?? ["Хладилна витрина №1"];
   const freezers = active?.customFreezers ?? ["Фризер №1"];
+  const blastFreezers = active?.customBlastFreezers ?? [];
   const storages = active?.customStorages ?? [];
   const employees = active?.customEmployees ?? [];
   const appliances = active?.hasHotPoint ? (active.hotAppliances?.length ?? 0) : 0;
   const summary: { label: string; missing?: boolean }[] = [
     { label: count1(fridges.length, "хладилник", "хладилника"), missing: fridges.length === 0 },
     { label: count1(freezers.length, "фризер", "фризера") },
+    ...(blastFreezers.length ? [{ label: count1(blastFreezers.length, "шокова камера", "шокови камери") }] : []),
     ...(storages.length ? [{ label: count1(storages.length, "склад", "склада") }] : []),
     { label: count1(employees.length, "служител", "служители"), missing: employees.length === 0 },
     ...(active?.hasHotPoint ? [{ label: appliances ? `Топла точка · ${count1(appliances, "уред", "уреда")}` : "Топла точка · всички уреди" }] : []),

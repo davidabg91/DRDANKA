@@ -1,14 +1,15 @@
 /**
  * Съоръжения в температурните чек-листове (№3) и техните норми.
  *
- * Три вида с норма по подразбиране — хладилни (0…+4°C), фризери (≤ −18°C) и
- * складови помещения (0…+25°C). Потребителят може да зададе собствена
+ * Четири вида с норма по подразбиране — хладилни (0…+4°C), фризери (≤ −18°C,
+ * т.е. −18°C е най-топлото допустимо), шокови камери (−40…−20°C) и складови
+ * помещения (0…+25°C). Потребителят може да зададе собствена
  * минимална/максимална граница за всяко съоръжение (`unitNorms` в профила,
  * по име на съоръжението). Нормата се записва и в документа на месеца, за да
  * печатът показва режима, който е важал тогава.
  */
 
-export type TempUnitType = "fridge" | "freezer" | "storage";
+export type TempUnitType = "fridge" | "freezer" | "blast" | "storage";
 
 export interface TempNorm {
   min?: number;
@@ -40,12 +41,14 @@ export interface TempUnit {
 export const DEFAULT_TEMP_NORMS: Record<TempUnitType, TempNorm> = {
   fridge: { min: 0, max: 4 },
   freezer: { max: -18 },
+  blast: { min: -40, max: -20 },
   storage: { min: 0, max: 25 },
 };
 
 export const TEMP_UNIT_LABELS: Record<TempUnitType, string> = {
   fridge: "Хладилни уреди и студени витрини",
   freezer: "Фризери",
+  blast: "Шокови камери",
   storage: "Складови помещения",
 };
 
@@ -75,8 +78,17 @@ export function tempOutOfNorm(val: string, norm: TempNorm): boolean {
 /** Нормата от записа в документа; за стари записи — по вида на съоръжението. */
 export function storedNorm(u: { type?: string; norm?: TempNorm }): TempNorm {
   if (u.norm && (u.norm.min !== undefined || u.norm.max !== undefined)) return u.norm;
-  const type = (u.type === "freezer" || u.type === "storage" ? u.type : "fridge") as TempUnitType;
+  const type = (u.type === "freezer" || u.type === "blast" || u.type === "storage" ? u.type : "fridge") as TempUnitType;
   return DEFAULT_TEMP_NORMS[type];
+}
+
+/**
+ * Подрежда границите: при отрицателни температури хората често ги въвеждат
+ * наобратно („от −20 до −40"), затова по-ниската стойност винаги става минимум.
+ */
+export function orderedNorm(norm: TempNorm): TempNorm {
+  if (norm.min !== undefined && norm.max !== undefined && norm.min > norm.max) return { min: norm.max, max: norm.min };
+  return norm;
 }
 
 /** Нормата е валидна: поне една граница, и минимумът е под максимума. */

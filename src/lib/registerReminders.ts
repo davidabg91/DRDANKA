@@ -74,7 +74,7 @@ export function dailyTriggersFor(opts: {
     .filter((t) => t.registers.length > 0);
 }
 
-export function tempUnitsFor(site: Pick<SiteView, "customFridges" | "customFreezers" | "customStorages" | "unitNorms">): TempUnit[] {
+export function tempUnitsFor(site: Pick<SiteView, "customFridges" | "customFreezers" | "customBlastFreezers" | "customStorages" | "unitNorms">): TempUnit[] {
   const byName = normsByName(site.unitNorms);
   const make = (name: string, type: TempUnitType): TempUnit => {
     const custom = byName[name];
@@ -84,6 +84,7 @@ export function tempUnitsFor(site: Pick<SiteView, "customFridges" | "customFreez
   return [
     ...(site.customFridges ?? ["Хладилна витрина №1"]).map((n) => make(n, "fridge")),
     ...(site.customFreezers ?? ["Фризер №1"]).map((n) => make(n, "freezer")),
+    ...(site.customBlastFreezers ?? []).map((n) => make(n, "blast")),
     ...(site.customStorages ?? []).map((n) => make(n, "storage")),
   ];
 }

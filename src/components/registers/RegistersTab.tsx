@@ -72,7 +72,7 @@ import {
   isHygieneDayFilled,
   weekKeyFor,
 } from "./weeklyHygiene";
-import { DEFAULT_TEMP_NORMS, TEMP_UNIT_LABELS, isValidNorm, normLabel, sampleTempInNorm, tempOutOfNorm, normsByName, type TempNorm, type TempNormEntry, type TempUnit, type TempUnitType } from "./tempUnits";
+import { DEFAULT_TEMP_NORMS, TEMP_UNIT_LABELS, isValidNorm, normLabel, orderedNorm, sampleTempInNorm, tempOutOfNorm, normsByName, type TempNorm, type TempNormEntry, type TempUnit, type TempUnitType } from "./tempUnits";
 import { MonthFillIcon } from "./icons";
 import PanelHeader from "./PanelHeader";
 import { DAILY_USAGE_ID, dailyTriggersFor, filterByPlan } from "@/lib/registerReminders";
@@ -318,6 +318,22 @@ function StorageIcon({ className }: { className?: string }) {
       <path d="M3 21V9l9-5 9 5v12" />
       <path d="M7 21v-8h10v8" />
       <path d="M7 17h10" />
+    </svg>
+  );
+}
+
+/* Икона „шокова камера" (снежинка с въздушна струя) за бързото замразяване. */
+function BlastIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
+      <path d="M2 8h5" />
+      <path d="M2 12h3" />
+      <path d="M2 16h5" />
+      <path d="M15 4v16" />
+      <path d="M8.1 8l13.8 8" />
+      <path d="M8.1 16l13.8-8" />
+      <path d="M13 5.5l2 1.5 2-1.5" />
+      <path d="M13 18.5l2-1.5 2 1.5" />
     </svg>
   );
 }
@@ -2175,7 +2191,7 @@ function TempEditor({
                   : "bg-white text-brand-dark/60 border-brand-green/15 hover:border-brand-gold"
               }`}
             >
-              {u.type === "freezer" ? <Snowflake className="h-3 w-3" /> : u.type === "storage" ? <StorageIcon className="h-3 w-3" /> : <Thermometer className="h-3 w-3" />}
+              {u.type === "freezer" ? <Snowflake className="h-3 w-3" /> : u.type === "blast" ? <BlastIcon className="h-3 w-3" /> : u.type === "storage" ? <StorageIcon className="h-3 w-3" /> : <Thermometer className="h-3 w-3" />}
               {u.name}
               {canMark && <span className={`w-1.5 h-1.5 rounded-full ${filledOnDay ? "bg-green-400" : "bg-red-400"}`} />}
             </button>
@@ -2771,10 +2787,10 @@ function UnitNormRow({
       </div>
       <div className="flex flex-wrap items-center gap-2 text-[11px] text-white/50">
         <span>Норма °C:</span>
-        <label className="flex items-center gap-1">мин
+        <label className="flex items-center gap-1" title="Най-ниската допустима температура">най-студено
           <input className={field} inputMode="decimal" value={value.min} placeholder="—" onChange={(e) => onChange({ ...value, min: e.target.value })} aria-label={`Минимална температура за ${name}`} />
         </label>
-        <label className="flex items-center gap-1">макс
+        <label className="flex items-center gap-1" title="Най-високата допустима температура">най-топло
           <input className={field} inputMode="decimal" value={value.max} placeholder="—" onChange={(e) => onChange({ ...value, max: e.target.value })} aria-label={`Максимална температура за ${name}`} />
         </label>
         {custom && (
@@ -2792,6 +2808,7 @@ function EquipmentModal({
   unitNorms,
   fridges,
   freezers,
+  blastFreezers,
   employees,
   hotPoint,
   hotAppliances,
@@ -2804,6 +2821,7 @@ function EquipmentModal({
   unitNorms?: TempNormEntry[];
   fridges: string[];
   freezers: string[];
+  blastFreezers: string[];
   employees: Employee[];
   hotPoint: boolean;
   hotAppliances: string[];
@@ -2812,6 +2830,7 @@ function EquipmentModal({
   onSave: (patch: {
     customFridges: string[];
     customFreezers: string[];
+    customBlastFreezers: string[];
     customStorages: string[];
     unitNorms: TempNormEntry[];
     customEmployees: Employee[];
@@ -2824,6 +2843,8 @@ function EquipmentModal({
 }) {
   const [localFridges, setLocalFridges] = useState<string[]>(fridges);
   const [localFreezers, setLocalFreezers] = useState<string[]>(freezers);
+  const [localBlasts, setLocalBlasts] = useState<string[]>(blastFreezers);
+  const [newBlast, setNewBlast] = useState("");
   const [localStorages, setLocalStorages] = useState<string[]>(storages);
   const [newStorage, setNewStorage] = useState("");
   // Нормите като текст (за да може да се пише „-", „2,5"…), по име на съоръжение.
@@ -2836,9 +2857,10 @@ function EquipmentModal({
     };
     fridges.forEach((n) => add(n, "fridge"));
     freezers.forEach((n) => add(n, "freezer"));
+    blastFreezers.forEach((n) => add(n, "blast"));
     storages.forEach((n) => add(n, "storage"));
     return out;
-  }, [fridges, freezers, storages, unitNorms]);
+  }, [fridges, freezers, blastFreezers, storages, unitNorms]);
   const [localNorms, setLocalNorms] = useState<Record<string, NormText>>(initialNorms);
   const [localEmployees, setLocalEmployees] = useState<Employee[]>(employees);
   const [localHotPoint, setLocalHotPoint] = useState<boolean>(hotPoint);
@@ -2857,8 +2879,10 @@ function EquipmentModal({
   const hasChanges =
     JSON.stringify(localFridges) !== JSON.stringify(fridges) ||
     JSON.stringify(localFreezers) !== JSON.stringify(freezers) ||
+    JSON.stringify(localBlasts) !== JSON.stringify(blastFreezers) ||
     JSON.stringify(localStorages) !== JSON.stringify(storages) ||
     JSON.stringify(localNorms) !== JSON.stringify(initialNorms) ||
+    newBlast.trim() !== "" ||
     newStorage.trim() !== "" ||
     JSON.stringify(localEmployees) !== JSON.stringify(employees) ||
     localHotPoint !== hotPoint ||
@@ -2880,9 +2904,10 @@ function EquipmentModal({
   const save = async () => {
     const fridgesToSave = newFridge.trim() ? [...localFridges, newFridge.trim()] : localFridges;
     const freezersToSave = newFreezer.trim() ? [...localFreezers, newFreezer.trim()] : localFreezers;
+    const blastsToSave = newBlast.trim() ? [...localBlasts, newBlast.trim()] : localBlasts;
     const storagesToSave = newStorage.trim() ? [...localStorages, newStorage.trim()] : localStorages;
 
-    const allNames = [...fridgesToSave, ...freezersToSave, ...storagesToSave];
+    const allNames = [...fridgesToSave, ...freezersToSave, ...blastsToSave, ...storagesToSave];
     const dup = allNames.find((n, i) => allNames.indexOf(n) !== i);
     if (dup) {
       alert(`Името „${dup}“ се среща повече от веднъж. Всяко съоръжение трябва да има уникално име.`);
@@ -2894,6 +2919,7 @@ function EquipmentModal({
     const typed: [string, TempUnitType][] = [
       ...fridgesToSave.map((n) => [n, "fridge"] as [string, TempUnitType]),
       ...freezersToSave.map((n) => [n, "freezer"] as [string, TempUnitType]),
+      ...blastsToSave.map((n) => [n, "blast"] as [string, TempUnitType]),
       ...storagesToSave.map((n) => [n, "storage"] as [string, TempUnitType]),
     ];
     for (const [name, type] of typed) {
@@ -2901,11 +2927,13 @@ function EquipmentModal({
       if (!t) continue;
       const min = textToNum(t.min);
       const max = textToNum(t.max);
-      const norm: TempNorm = {};
-      if (min !== undefined) norm.min = min;
-      if (max !== undefined) norm.max = max;
+      const typedNorm: TempNorm = {};
+      if (min !== undefined) typedNorm.min = min;
+      if (max !== undefined) typedNorm.max = max;
+      // „от −20 до −40" и „от −40 до −20" са едно и също — подреждаме границите.
+      const norm = orderedNorm(typedNorm);
       if (Number.isNaN(min) || Number.isNaN(max) || !isValidNorm(norm)) {
-        alert(`Невалидна норма за „${name}“. Въведете поне една граница, като минималната е по-ниска от максималната (напр. мин 2, макс 6).`);
+        alert(`Невалидна норма за „${name}“. Въведете поне една граница, като двете не съвпадат (напр. най-студено 2, най-топло 6).`);
         return;
       }
       if (JSON.stringify(norm) !== JSON.stringify(DEFAULT_TEMP_NORMS[type])) normsToSave.push({ name, ...norm });
@@ -2924,6 +2952,7 @@ function EquipmentModal({
       await onSave({
         customFridges: fridgesToSave,
         customFreezers: freezersToSave,
+        customBlastFreezers: blastsToSave,
         customStorages: storagesToSave,
         unitNorms: normsToSave,
         customEmployees: employeesToSave,
@@ -3103,16 +3132,19 @@ function EquipmentModal({
             </div>
           )}
 
-          {/* Температурни съоръжения: хладилни, фризери, складови помещения */}
+          {/* Температурни съоръжения: хладилни, фризери, шокови камери, складови помещения */}
           <div className="space-y-2">
             <p className="text-xs text-white/45 leading-relaxed">
               Всяко съоръжение получава свой температурен чек-лист. Нормата е по подразбиране според вида, но можете да
-              зададете собствена минимална и максимална граница — стойностите извън нея се маркират в червено.
+              зададете собствени граници — най-студената и най-топлата допустима температура. Стойностите извън тях се
+              маркират в червено. При фризерите −18°C е най-топлото допустимо (по-студено е в норма), а шоковите камери
+              за бързо замразяване работят между −40 и −20°C.
             </p>
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               {([
                 { type: "fridge" as const, list: localFridges, setList: setLocalFridges, draft: newFridge, setDraft: setNewFridge, icon: <Thermometer className="h-4 w-4" />, placeholder: "напр. Хладилник №1, Хладилна камера" },
                 { type: "freezer" as const, list: localFreezers, setList: setLocalFreezers, draft: newFreezer, setDraft: setNewFreezer, icon: <Snowflake className="h-4 w-4" />, placeholder: "напр. Фризер №1" },
+                { type: "blast" as const, list: localBlasts, setList: setLocalBlasts, draft: newBlast, setDraft: setNewBlast, icon: <BlastIcon className="h-4 w-4" />, placeholder: "напр. Шокова камера №1" },
                 { type: "storage" as const, list: localStorages, setList: setLocalStorages, draft: newStorage, setDraft: setNewStorage, icon: <StorageIcon className="h-4 w-4" />, placeholder: "напр. Склад за сухи храни" },
               ]).map((sec) => {
                 const addItem = () => {
@@ -3292,6 +3324,8 @@ interface RegistersTabProps {
   firm: PrintFirmInfo;
   fridges: string[];
   freezers: string[];
+  /** Шокови камери за бързо замразяване (норма по подразбиране −40…−20°C) */
+  blastFreezers?: string[];
   employees: Employee[];
   /** Обектът има топла точка (скара, фритюрник, дюнер, печене…) — добавя контролните карти за топла точка */
   hotPoint?: boolean;
@@ -3319,6 +3353,7 @@ interface RegistersTabProps {
   onSaveEquipment?: (patch: {
     customFridges?: string[];
     customFreezers?: string[];
+    customBlastFreezers?: string[];
     customStorages?: string[];
     unitNorms?: TempNormEntry[];
     customEmployees?: Employee[];
@@ -3379,6 +3414,7 @@ export default function RegistersTab({
   firm,
   fridges,
   freezers,
+  blastFreezers = [],
   employees,
   hotPoint = false,
   hotAppliances = [],
@@ -3570,9 +3606,12 @@ export default function RegistersTab({
     return [
       ...fridges.map((n) => make(n, "fridge")),
       ...freezers.map((n) => make(n, "freezer")),
+      ...blastFreezers.map((n) => make(n, "blast")),
       ...storages.map((n) => make(n, "storage")),
     ];
-  }, [fridges, freezers, storages, unitNorms]);
+  }, [fridges, freezers, blastFreezers, storages, unitNorms]);
+  /** Фризери + шокови камери — влизат заедно в оборудването по подразбиране на чек-листа за хигиена (№34). */
+  const frozenUnits = useMemo(() => [...freezers, ...blastFreezers], [freezers, blastFreezers]);
 
   useEffect(() => {
     if (units.length > 0 && !units.some((u) => u.name === activeTempUnit)) {
@@ -3801,7 +3840,7 @@ export default function RegistersTab({
       if (autoPrework && docs["prework-check"]) {
         // Седмичният чек-лист: празните клетки до днес → „-“, почивните дни → „П“.
         const docData = docs["prework-check"];
-        const layoutNow = hygieneLayout ?? defaultHygieneLayout(fridges, freezers);
+        const layoutNow = hygieneLayout ?? defaultHygieneLayout(fridges, frozenUnits);
         const rows = { ...(docData.rows || {}) };
         let changed = false;
         for (let d = 1; d <= maxDay; d++) {
@@ -3933,7 +3972,7 @@ export default function RegistersTab({
         setDocs((prev) => ({ ...prev, ...updatedDocs }));
       }
     })();
-  }, [loading, readOnly, email, siteId, month, autoTemps, autoDuner, autoPrework, autoStaffHygiene, autoCleaning, autoHygieneWeekly, autoHygieneMonthly, autoFryerOil, autoBaking, autoCookedMeals, autoResidue, docs, db, units, employees, hygieneLayout, fridges, freezers, restDays, autoCleaningChecklist, cleaningTemplate, cleaningLayout]);
+  }, [loading, readOnly, email, siteId, month, autoTemps, autoDuner, autoPrework, autoStaffHygiene, autoCleaning, autoHygieneWeekly, autoHygieneMonthly, autoFryerOil, autoBaking, autoCookedMeals, autoResidue, docs, db, units, employees, hygieneLayout, fridges, frozenUnits, restDays, autoCleaningChecklist, cleaningTemplate, cleaningLayout]);
 
   const isRefToday = refDate === todayISO();
   const refDay = String(parseInt(refDate.slice(8, 10), 10));
@@ -4149,8 +4188,8 @@ export default function RegistersTab({
 
   /* ------------------ Задължения за конкретен ден ------------------ */
   const preworkLayout = useMemo(
-    () => hygieneLayout ?? defaultHygieneLayout(fridges, freezers),
-    [hygieneLayout, fridges, freezers]
+    () => hygieneLayout ?? defaultHygieneLayout(fridges, frozenUnits),
+    [hygieneLayout, fridges, frozenUnits]
   );
   const cleaningLayoutNow = useMemo(() => cleaningLayout ?? defaultCleaningLayout(), [cleaningLayout]);
 
@@ -5090,7 +5129,7 @@ export default function RegistersTab({
               refDate={refDate}
               layout={hygieneLayout}
               fridges={fridges}
-              freezers={freezers}
+              freezers={frozenUnits}
               restDays={restDays}
               readOnly={readOnly}
               onUpdate={makeUpdater(openDef.id)}
@@ -5313,6 +5352,7 @@ export default function RegistersTab({
           unitNorms={unitNorms}
           fridges={fridges}
           freezers={freezers}
+          blastFreezers={blastFreezers}
           employees={employees}
           hotPoint={hotPoint}
           hotAppliances={hotAppliances}

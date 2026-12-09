@@ -21,6 +21,8 @@ export interface SiteFields {
   manager?: string;
   customFridges?: string[];
   customFreezers?: string[];
+  /** Шокови камери (норма по подразбиране −40…−20°C). */
+  customBlastFreezers?: string[];
   customStorages?: string[];
   unitNorms?: TempNormEntry[];
   customEmployees?: { name: string; role: string }[];
@@ -46,7 +48,7 @@ export interface SiteFields {
 
 export const SITE_FIELD_KEYS: (keyof SiteFields)[] = [
   "niche", "address", "manager",
-  "customFridges", "customFreezers", "customStorages", "unitNorms", "customEmployees",
+  "customFridges", "customFreezers", "customBlastFreezers", "customStorages", "unitNorms", "customEmployees",
   "hasHotPoint", "hotAppliances", "restDays",
   "hygieneLayout", "cleaningLayout", "cleaningTemplate",
   "autoDuner", "autoPrework", "autoTemps", "autoStaffHygiene", "autoCleaning",

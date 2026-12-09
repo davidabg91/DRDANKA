@@ -178,6 +178,8 @@ export interface DankaUser {
   customFridges?: string[];
   /** Freezers (≤ −18°C) — separate from fridges (0…+4°C) for the temperature check-lists. */
   customFreezers?: string[];
+  /** Шокови камери за бързо замразяване (норма по подразбиране −40…−20°C). */
+  customBlastFreezers?: string[];
   /** Складови помещения в температурните чек-листове (норма по подразбиране 0…+25°C). */
   customStorages?: string[];
   /** Собствени температурни граници по съоръжение (масив — презаписва се изцяло; вж. registers/tempUnits.ts). */
@@ -6503,6 +6505,7 @@ export default function ProfilePage() {
                               }}
                               fridges={auditSv?.customFridges ?? []}
                               freezers={auditSv?.customFreezers ?? []}
+                              blastFreezers={auditSv?.customBlastFreezers ?? []}
                               storages={auditSv?.customStorages ?? []}
                               unitNorms={auditSv?.unitNorms}
                               employees={auditSv?.customEmployees ?? []}
@@ -6667,6 +6670,7 @@ export default function ProfilePage() {
                   }}
                   fridges={sv?.customFridges ?? ["Хладилна витрина №1"]}
                   freezers={sv?.customFreezers ?? ["Фризер №1"]}
+                  blastFreezers={sv?.customBlastFreezers ?? []}
                   storages={sv?.customStorages ?? []}
                   unitNorms={sv?.unitNorms}
                   employees={sv?.customEmployees ?? []}

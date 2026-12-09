@@ -180,7 +180,7 @@ function TempQuickForm({
         const slot = !measured[0] ? 1 : !measured[1] ? 2 : null;
         const v = values[unit.name]?.temp || "";
         const bad = v.trim() !== "" && tempOutOfNorm(v, unit.norm);
-        const Icon = unit.type === "freezer" ? Snowflake : Thermometer;
+        const Icon = unit.type === "freezer" || unit.type === "blast" ? Snowflake : Thermometer;
         return (
           <div key={unit.name} className="rounded-2xl border border-brand-green/10 bg-brand-light/40 px-3 py-2.5">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
