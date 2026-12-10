@@ -29,6 +29,8 @@ import RemotionVideoWidget from "@/remotion/RemotionVideoWidget";
 import HeroTrainingCarousel from "@/components/HeroTrainingCarousel";
 import SectionHeading from "@/components/SectionHeading";
 import { BLOG_POSTS } from "@/data/blogPosts";
+import DecemberPromo from "@/components/promo/DecemberPromo";
+import { PROMO_ACTIVE } from "@/data/decemberPromo";
 // Three proof points under the hero. Rendered twice: inside the text column on
 // mobile (so they come before the cards) and full width below the grid on desktop.
 const HERO_FACTS = [
@@ -265,6 +267,9 @@ export default function Home() {
           </Link>
         </section>
       )}
+
+      {/* Декемврийска промоция — изключва се с PROMO_ACTIVE в src/data/decemberPromo.ts */}
+      {PROMO_ACTIVE && <DecemberPromo />}
 
       {/* 3. Emotional Value Proposition (Authority) */}
       <section className="py-20 md:py-28 bg-gradient-to-r from-[#FAF6EE] via-[#F3EAD9] to-[#E9D9BF] border-b border-brand-gold/25">

@@ -8,6 +8,8 @@ const PRIVATE_PATHS = [
   "/courses/", // gated, personalised course pages + viewers
   "/*/viewer",
   "/*/success",
+  "/plati/", // линкове за плащане — създават Stripe сесия при всяко отваряне
+  "/vaprosnik", // въпросник след плащане
 ];
 
 /**

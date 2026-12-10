@@ -3,6 +3,7 @@ import Stripe from "stripe";
 import { stripe, STRIPE_WEBHOOK_SECRET } from "@/lib/stripe";
 import { grantPaidEnrollment, revokeRefundedEnrollment } from "@/lib/enrollmentPayments";
 import { applyPaidInvoice, notifyFailedInvoice, syncSubscriptionState } from "@/lib/subscriptionPayments";
+import { recordPromoPayment } from "@/lib/promoPayments";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -77,6 +78,18 @@ export async function POST(req: NextRequest) {
       // 500 → Stripe опитва отново; отключването е идемпотентно.
       return NextResponse.json({ error: "grant_failed", detail: err instanceof Error ? err.message : String(err) }, { status: 500 });
     }
+  }
+
+  // Декемврийската промоция (/plati/<code>): само се отбелязва и известява —
+  // нищо не се отключва, клиентът продължава към въпросника.
+  if (session.metadata?.kind === "promo") {
+    try {
+      await recordPromoPayment(session);
+    } catch (err) {
+      console.error("recordPromoPayment failed in webhook:", err);
+      return NextResponse.json({ error: "promo_record_failed" }, { status: 500 });
+    }
+    return NextResponse.json({ ok: true });
   }
 
   return NextResponse.json({ ok: true, ignored: "unknown_kind" });
