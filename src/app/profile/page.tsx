@@ -9,6 +9,7 @@ import { doc, setDoc, getDoc, deleteDoc, updateDoc, deleteField, writeBatch, ser
 import { isValidEik, normalizeEik } from "@/lib/eik";
 import AdminPurchasesPanel from "@/components/admin/AdminPurchasesPanel";
 import AdminReviewsPanel from "@/components/admin/AdminReviewsPanel";
+import DeletedClientsLog from "@/components/admin/DeletedClientsLog";
 import { useUnseenCount } from "@/components/admin/adminInbox";
 import { ref as storageRef, uploadBytesResumable, getDownloadURL, deleteObject, getMetadata } from "firebase/storage";
 import { BUSINESS_CATEGORIES, getSectorForNiche } from "@/data/businessCategories";
@@ -1553,13 +1554,23 @@ export default function ProfilePage() {
       target?.purchasedCourseIds?.length ? `• губи достъпа до ${target.purchasedCourseIds.length} купени материала` : "",
       target?.stripeSubscriptionId ? "• автоматичното месечно плащане с карта се спира" : "",
     ].filter(Boolean).join("\n");
-    if (!confirm(`Да изтрия ли изцяло ${email}?\nПрофилът и входът се изтриват — с този имейл може да се регистрира наново.${warnings ? "\n\n" + warnings : ""}`)) return;
+    // Изписване на имейла вместо „ОК" — едно случайно натискане не трие клиент.
+    const typed = prompt(
+      `Изтриване на ${target?.firmName ? `„${target.firmName}“ — ` : ""}${cleanEmail}\n\n` +
+      `Профилът и входът се изтриват изцяло. Дневниците остават в базата, а изтриването се записва в журнала.` +
+      `${warnings ? "\n\n" + warnings : ""}\n\nЗа потвърждение напишете имейла на клиента:`
+    );
+    if (typed === null) return;
+    if (typed.trim().toLowerCase() !== cleanEmail) {
+      alert("Имейлът не съвпада — нищо не е изтрито.");
+      return;
+    }
     try {
       const token = await firebaseUser?.getIdToken();
       const res = await fetch("/api/admin/delete-user", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ email: cleanEmail }),
+        body: JSON.stringify({ email: cleanEmail, confirmEmail: typed }),
       });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `HTTP ${res.status}`);
       const updatedUsers = usersList.filter(u => u.email.toLowerCase() !== cleanEmail);
@@ -4693,6 +4704,8 @@ export default function ProfilePage() {
                             </table>
                           </div>
                         )}
+
+                        <DeletedClientsLog />
                       </div>
                     );
                   })()}
